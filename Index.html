@@ -408,7 +408,7 @@ height:60px;
 }
 .search{display:none}
 .layout{
-display:block;
+display:block;i
 width:94%;
 margin:14px auto;
 }
@@ -514,9 +514,40 @@ Welcome to AIRSTAR$
 
 <h1>Your AIRSTAR$ Feed</h1>
 
-<section class="box" id="stories">
-<div class="box-title">Stories & creators</div>
-<div class="story-row">
+  <section class="box" id="stories">
+
+<div class="box-title">AIRSTAR$ Stories</div>
+
+<form id="storyForm">
+
+<textarea id="storyText"
+placeholder="What's happening? Share a story..."
+maxlength="500"></textarea>
+
+<div class="post-tools">
+
+<input id="storyFile"
+type="file"
+accept="image/*,video/*">
+
+<button type="submit" id="storyPublishBtn">
+SHARE STORY
+</button>
+
+</div>
+</form>
+
+<p id="storyMessage" class="status"></p>
+
+<div class="box-title" style="margin-top:20px">
+Recent Stories · 24 hours
+</div>
+
+<div id="storyList" class="story-row">
+<p class="notice">Loading stories...</p>
+</div>
+
+  </section>
 <div class="story"><div class="avatar">A</div>AIRSTAR$</div>
 <div class="story"><div class="avatar">🎬</div>Creators</div>
 <div class="story"><div class="avatar">🎵</div>Music</div>
