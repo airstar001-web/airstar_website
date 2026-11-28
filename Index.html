@@ -633,7 +633,10 @@ siteLayout.hidden = !loggedIn;
 siteFooter.hidden = !loggedIn;
 
 if(loggedIn){
-setTimeout(() => loadPosts(), 0);
+setTimeout(() => {
+loadPosts();
+loadStories();
+}, 0);
 }else{
 postsContainer.innerHTML = '';
 }
