@@ -1256,6 +1256,183 @@ post.textContent.toLowerCase().includes(query)
 
 });
 
+// =====================================
+// AIRSTAR$ 24-HOUR STORIES
+// =====================================
+
+const storyForm = document.getElementById('storyForm');
+const storyList = document.getElementById('storyList');
+const storyMessage = document.getElementById('storyMessage');
+
+async function loadStories(){
+
+if(!currentUser) return;
+
+storyList.innerHTML =
+'<p class="notice">Loading stories...</p>';
+
+try{
+
+const {data,error} = await db
+.from('stories')
+.select('id,user_id,content,media_path,media_type,created_at,expires_at')
+.gt('expires_at',new Date().toISOString())
+.order('created_at',{ascending:false});
+
+if(error) throw error;
+
+storyList.innerHTML = '';
+
+if(!data || !data.length){
+
+storyList.innerHTML =
+'<p class="notice">No active stories yet. Share the first one!</p>';
+
+return;
+
+}
+
+data.forEach(story=>{
+
+const card = document.createElement('div');
+card.className = 'story';
+
+let media = '';
+
+if(story.media_path){
+
+const url = getMediaUrl(story.media_path);
+
+media = story.media_type === 'video'
+? `<video class="post-media" controls playsinline src="${escapeHTML(url)}"></video>`
+: `<img class="post-media" src="${escapeHTML(url)}" alt="Story">`;
+
+}
+
+card.style.flex = '0 0 180px';
+card.style.background = '#21170f';
+card.style.padding = '10px';
+card.style.borderRadius = '12px';
+
+card.innerHTML = `
+<strong>AIRSTAR$ Member</strong>
+${media}
+<p style="color:white;white-space:pre-wrap;margin-top:8px">
+${escapeHTML(story.content || '')}
+</p>
+<small style="color:#ffc15c">Expires after 24 hours</small>
+`;
+
+storyList.appendChild(card);
+
+});
+
+}catch(error){
+
+storyList.innerHTML =
+'<p class="notice">Could not load stories: ' +
+escapeHTML(error.message) + '</p>';
+
+}
+
+}
+
+// SHARE A STORY
+
+storyForm.addEventListener('submit',async function(event){
+
+event.preventDefault();
+
+if(!currentUser){
+storyMessage.textContent = 'Please log in first.';
+return;
+}
+
+const button = document.getElementById('storyPublishBtn');
+const content = document.getElementById('storyText').value.trim();
+const file = document.getElementById('storyFile').files[0];
+
+if(!content && !file){
+storyMessage.textContent = 'Write something or choose a photo/video.';
+return;
+}
+
+if(file && !file.type.startsWith('image/') &&
+!file.type.startsWith('video/')){
+storyMessage.textContent = 'Choose an image or video.';
+return;
+}
+
+if(file && file.size > 50 * 1024 * 1024){
+storyMessage.textContent = 'Maximum file size is 50 MB.';
+return;
+}
+
+button.disabled = true;
+storyMessage.textContent = 'Sharing your story...';
+
+let mediaPath = null;
+
+try{
+
+let mediaType = null;
+
+if(file){
+
+mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+
+const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+
+mediaPath = currentUser.id + '/story-' +
+Date.now() + '-' + safeName;
+
+const {error:uploadError} = await db.storage
+.from('post-media')
+.upload(mediaPath,file,{
+upsert:false,
+contentType:file.type
+});
+
+if(uploadError) throw uploadError;
+
+}
+
+const expiresAt = new Date(
+Date.now() + 24 * 60 * 60 * 1000
+).toISOString();
+
+const {error} = await db
+.from('stories')
+.insert({
+user_id:currentUser.id,
+content:content,
+media_path:mediaPath,
+media_type:mediaType,
+expires_at:expiresAt
+});
+
+if(error) throw error;
+
+storyForm.reset();
+
+storyMessage.textContent = 'Your story was shared!';
+
+await loadStories();
+
+}catch(error){
+
+storyMessage.textContent =
+'Could not share story: ' + error.message;
+
+}finally{
+
+button.disabled = false;
+
+}
+
+});
+
+// Load stories after login
 </script>
 
 </body>
