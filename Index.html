@@ -1256,6 +1256,177 @@ post.textContent.toLowerCase().includes(query)
 
 });
 
+  // =====================================
+// AIRSTAR$ PROFILE SYSTEM
+// =====================================
+
+async function loadMyProfile(){
+
+if(!currentUser) return;
+
+try{
+
+const {data:profile,error} = await db
+.from('profiles')
+.select('*')
+.eq('id',currentUser.id)
+.maybeSingle();
+
+if(error) throw error;
+
+const name = profile?.full_name || 'AIRSTAR$ Member';
+const username = profile?.username || 'username';
+const bio = profile?.bio || 'Welcome to my AIRSTAR$ profile!';
+
+document.getElementById('profileName').textContent = name;
+document.getElementById('profileUsername').textContent = '@' + username;
+document.getElementById('profileBio').textContent = bio;
+
+const avatar = document.getElementById('profileAvatar');
+
+if(profile?.avatar_url){
+avatar.innerHTML = `<img src="${escapeHTML(profile.avatar_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+}else{
+avatar.textContent = name.charAt(0).toUpperCase();
+}
+
+// FOLLOWERS
+
+const {count:followers,error:followerError} = await db
+.from('follows')
+.select('*',{count:'exact',head:true})
+.eq('following_id',currentUser.id);
+
+if(followerError) throw followerError;
+
+// FOLLOWING
+
+const {count:following,error:followingError} = await db
+.from('follows')
+.select('*',{count:'exact',head:true})
+.eq('follower_id',currentUser.id);
+
+if(followingError) throw followingError;
+
+document.getElementById('followerCount').textContent = followers || 0;
+document.getElementById('followingCount').textContent = following || 0;
+
+// MY POSTS AND TOTAL LIKES
+
+const {data:myPosts,error:postsError} = await db
+.from('posts')
+.select('id,content,media_path,created_at')
+.eq('user_id',currentUser.id)
+.order('created_at',{ascending:false});
+
+if(postsError) throw postsError;
+
+const postIds = (myPosts || []).map(post => post.id);
+
+let totalLikes = 0;
+
+if(postIds.length){
+
+const {count,error:likesError} = await db
+.from('likes')
+.select('*',{count:'exact',head:true})
+.in('post_id',postIds);
+
+if(likesError) throw likesError;
+
+totalLikes = count || 0;
+
+}
+
+document.getElementById('totalLikes').textContent = totalLikes;
+
+// DISPLAY MY POSTS
+
+const profilePosts = document.getElementById('profilePosts');
+
+profilePosts.innerHTML = '<h3>My Posts</h3>';
+
+if(!myPosts || !myPosts.length){
+profilePosts.innerHTML += '<p>You have not published any posts yet.</p>';
+return;
+}
+
+myPosts.forEach(post => {
+
+let media = '';
+
+if(post.media_path){
+
+const url = getMediaUrl(post.media_path);
+
+media = isVideo(post.media_path)
+? `<video src="${escapeHTML(url)}" controls style="width:100%;max-height:250px;"></video>`
+: `<img src="${escapeHTML(url)}" style="width:100%;max-height:250px;object-fit:cover;">`;
+
+}
+
+profilePosts.innerHTML += `
+<div class="box">
+<p>${escapeHTML(post.content)}</p>
+${media}
+</div>
+`;
+
+});
+
+}catch(error){
+
+console.error('Profile error:',error.message);
+
+}
+
+}
+
+// EDIT PROFILE
+
+document.getElementById('editProfileBtn')
+.addEventListener('click',async function(){
+
+if(!currentUser) return;
+
+const fullName = prompt('Enter your full name:');
+if(fullName === null) return;
+
+const username = prompt('Choose your username:');
+if(username === null) return;
+
+const bio = prompt('Write your profile biography:');
+if(bio === null) return;
+
+const {error} = await db
+.from('profiles')
+.upsert({
+id:currentUser.id,
+full_name:fullName.trim(),
+username:username.trim().replace(/^@/,''),
+bio:bio.trim()
+},{onConflict:'id'});
+
+if(error){
+alert('Could not update profile: ' + error.message);
+return;
+}
+
+alert('Your profile has been updated!');
+
+await loadMyProfile();
+
+});
+
+// UPDATE PROFILE WHEN LOGIN CHANGES
+
+db.auth.onAuthStateChange(() => {
+setTimeout(loadMyProfile,500);
+});
+
+if(currentUser){
+loadMyProfile();
+  }
 </script>
 
 </body>
