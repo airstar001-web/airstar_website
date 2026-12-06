@@ -1073,7 +1073,19 @@ this.reset();
 
 postMessage.textContent = 'Your post was published successfully!';
 
-await loadPosts();
+const {count,error:countError} = await db
+.from('likes')
+.select('id', {count:'exact', head:true})
+.eq('post_id',postId);
+
+if(countError) throw countError;
+
+const likedNow = !data;
+
+button.textContent = (likedNow ? 'Unlike' : 'Like') +
+' (' + (count || 0) + ')';
+
+button.classList.toggle('liked', likedNow);
 
 }catch(error){
 
